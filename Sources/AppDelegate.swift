@@ -5,6 +5,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
         configureStatusItem()
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
     }
@@ -31,13 +32,50 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         button.toolTip = "点击保存当前剪贴板"
         button.target = self
-        button.action = #selector(saveClipboardFromMenuBar)
+        button.action = #selector(statusItemClicked)
+        button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+    }
+
+    @objc private func statusItemClicked() {
+        if NSApp.currentEvent?.type == .rightMouseUp {
+            showStatusMenu()
+        } else {
+            saveClipboardFromMenuBar()
+        }
     }
 
     @objc private func saveClipboardFromMenuBar() {
         Task { @MainActor in
             ClipboardStore.shared.saveClipboard()
         }
+    }
+
+    @objc private func openLibraryFromMenu() {
+        showLibraryWindow()
+    }
+
+    @objc private func quitFromMenu() {
+        NSApp.terminate(nil)
+    }
+
+    private func showStatusMenu() {
+        let menu = NSMenu()
+        let openItem = NSMenuItem(title: "打开记录", action: #selector(openLibraryFromMenu), keyEquivalent: "")
+        let saveItem = NSMenuItem(title: "保存当前剪贴板", action: #selector(saveClipboardFromMenuBar), keyEquivalent: "")
+        let quitItem = NSMenuItem(title: "退出", action: #selector(quitFromMenu), keyEquivalent: "")
+
+        [openItem, saveItem, quitItem].forEach { item in
+            item.target = self
+        }
+
+        menu.addItem(openItem)
+        menu.addItem(saveItem)
+        menu.addItem(.separator())
+        menu.addItem(quitItem)
+
+        statusItem?.menu = menu
+        statusItem?.button?.performClick(nil)
+        statusItem?.menu = nil
     }
 
     private func showLibraryWindow() {
